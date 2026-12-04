@@ -1,0 +1,23 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sesli Göz</title>
+<style>body{margin:0;padding:16px;background:#000;color:#fff;font:20px sans-serif}video{width:100%;max-height:35vh}button{display:block;width:100%;padding:22px;margin:10px 0;font-size:24px;border:0;border-radius:12px;background:#ffd400;color:#000}</style></head><body>
+<video id="v" playsinline muted></video>
+<button id="basla">Başlat</button><button id="ne">Önümde ne var?</button><button id="oku">Levha oku</button><button id="hava">Hava durumu</button><button id="sus">Durdur</button>
+<p id="m" aria-live="polite">Deneme sürümü. Bastonunuzu bırakmayın.</p>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=i=>document.getElementById(i), v=$('v');
+const AD={person:'insan',bicycle:'bisiklet',car:'araba',motorcycle:'motosiklet',bus:'otobüs',truck:'kamyon','traffic light':'trafik lambası','stop sign':'dur levhası','fire hydrant':'yangın musluğu',bench:'bank',cat:'kedi',dog:'köpek',chair:'sandalye','potted plant':'saksı',backpack:'sırt çantası','dining table':'masa'};
+let model,acik=false,son={},gorulen=[],tur=0;
+function soyle(t,acil){$('m').textContent=t;if(acil)speechSynthesis.cancel();else if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';speechSynthesis.speak(u)}
+const yon=b=>{const x=(b[0]+b[2]/2)/v.videoWidth;return x<.33?'solda':x>.66?'sağda':'önde'};
+const anlat=p=>yon(p.bbox)+' '+AD[p.class];
+async function dongu(t){if(!acik||t!==tur)return;try{gorulen=(await model.detect(v)).filter(p=>AD[p.class]&&p.score>.6);
+for(const p of gorulen){const alan=p.bbox[2]*p.bbox[3]/(v.videoWidth*v.videoHeight),k=anlat(p);if(alan>.2&&Date.now()-(son[k]||0)>5000){son[k]=Date.now();navigator.vibrate&&navigator.vibrate([300,100,300]);soyle('Dikkat, yakında, '+k,true);break}}}catch(e){soyle('Algılama hatası. Uygulamaya güvenmeyin.',true);acik=false}setTimeout(()=>dongu(t),700)}
+$('basla').onclick=async()=>{soyle('Hazırlanıyor',true);try{if(!v.srcObject){v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});await v.play()}model=model||await cocoSsd.load();acik=true;soyle('Hazır',true);dongu(++tur)}catch(e){soyle('Başlatılamadı. Kamera iznini ve interneti kontrol edin.',true)}};
+$('ne').onclick=()=>soyle(!acik?'Önce başlatın':gorulen.length?gorulen.map(anlat).join(', '):'Tanıdığım bir nesne seçemiyorum. Yol boş anlamına gelmez.',true);
+$('oku').onclick=async()=>{if(!v.videoWidth)return soyle('Önce başlatın',true);soyle('Okunuyor, sabit tutun',true);try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const r=await Tesseract.recognize(c,'tur');const y=r.data.text.trim();soyle(y&&r.data.confidence>50?y:'Yazıyı net okuyamadım',true)}catch(e){soyle('Okuma başarısız',true)}};
+$('hava').onclick=()=>{soyle('Hava durumu alınıyor',true);navigator.geolocation.getCurrentPosition(async p=>{try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,precipitation,wind_speed_10m`);const c=(await r.json()).current;soyle(`Sıcaklık ${Math.round(c.temperature_2m)} derece, rüzgar saatte ${Math.round(c.wind_speed_10m)} kilometre, ${c.precipitation>0?'yağış var':'şu an yağış görünmüyor'}`,true)}catch(e){soyle('Hava bilgisi alınamadı',true)}},()=>soyle('Konum izni gerekli',true))};
+$('sus').onclick=()=>{acik=false;speechSynthesis.cancel();$('m').textContent='Durduruldu. Uyarılar kapalı.'};
+</script></body></html>
