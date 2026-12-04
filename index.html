@@ -35,3 +35,16 @@ function kapat(){acik=false;b.textContent='Sesli komut aç';r&&r.abort()}
 b.onclick=()=>{if(!SR)return soyle('Bu tarayıcı sesli komutu desteklemiyor',true);if(acik){kapat();soyle('Sesli komut kapandı',true)}else{acik=true;b.textContent='Sesli komut kapat';soyle('Sesli komut açık',true);dinle()}};
 })();
 </script>
+<script>
+(()=>{const b=document.createElement('button');b.textContent='Çevreyi anlat';$('ne').after(b);
+const k=document.createElement('button');k.textContent='Anahtar gir / değiştir';$('sus').after(k);
+const sor=()=>{const a=prompt('Gemini anahtarını yapıştırın');if(a&&a.trim()){localStorage.setItem('gk',a.trim());soyle('Anahtar kaydedildi',true)}};
+k.onclick=sor;let mesgul=false;
+b.onclick=async()=>{const key=localStorage.getItem('gk');if(!key)return sor();if(!v.videoWidth)return soyle('Önce başlatın',true);if(mesgul)return;mesgul=true;soyle('Bakıyorum',true);
+try{const c=document.createElement('canvas');c.width=768;c.height=Math.round(768*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:'Görme engelli birine yardım ediyorsun. Fotoğrafı Türkçe, en fazla üç kısa cümleyle anlat. Önce engelleri (kablo, basamak, mobilya), sonra yerlerini (sol, ön, sağ), sonra kapı, koridor veya dönüşleri söyle. Emin değilsen belirt. Asla yol güvenli, engelsiz veya geçebilirsin deme.'},{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.7).split(',')[1]}}]}]})});
+if(!r.ok)return soyle(r.status===429?'Ücretsiz kota doldu, sonra deneyin':'Bağlantı hatası '+r.status+'. Anahtarı kontrol edin',true);
+const j=await r.json();soyle(j.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#]/g,''),true)}catch(e){soyle('Çevre anlatılamadı. İnterneti kontrol edin',true)}finally{mesgul=false}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const s0=SR.prototype.start;SR.prototype.start=function(){const f=this.onresult;this.onresult=e=>{if(!speechSynthesis.speaking&&e.results[0][0].transcript.toLocaleLowerCase('tr-TR').includes('çevre'))b.click();else f&&f(e)};s0.call(this)}}
+})();
+</script>
