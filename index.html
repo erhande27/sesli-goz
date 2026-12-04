@@ -67,3 +67,12 @@ if(cevre)cevre.onclick=()=>sor(MOD[mod]);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const s0=SR.prototype.start;SR.prototype.start=function(){const f=this.onresult;this.onresult=e=>{const s=e.results[0][0].transcript.toLocaleLowerCase('tr-TR');if(speechSynthesis.speaking)return;if(s.includes('bu ne'))bu.click();else if(s.includes('ev modu'))sec('ev');else if(s.includes('sokak'))sec('sokak');else f&&f(e)};s0.call(this)}}
 })();
 </script>
+<script>
+(()=>{const f0=window.fetch.bind(window);
+window.fetch=async(u,o)=>{if(!String(u).includes('generativelanguage'))return f0(u,o);
+const liste=[u,u,String(u).replace('gemini-flash-latest','gemini-flash-lite-latest')];let r,h;
+for(let i=0;i<3;i++){if(i){soyle(i===1?'Sunucu yanıt vermedi, tekrar deniyorum':'Yedek modeli deniyorum',true);await new Promise(t=>setTimeout(t,2500))}
+try{r=await f0(liste[i],{...o,signal:AbortSignal.timeout(15000)});h=null;if(r.status!==500&&r.status!==503&&r.status!==504)return r}catch(e){h=e}}
+if(h)throw h;return r};
+})();
+</script>
