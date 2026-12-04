@@ -48,3 +48,22 @@ const j=await r.json();soyle(j.candidates[0].content.parts.map(p=>p.text||'').jo
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const s0=SR.prototype.start;SR.prototype.start=function(){const f=this.onresult;this.onresult=e=>{if(!speechSynthesis.speaking&&e.results[0][0].transcript.toLocaleLowerCase('tr-TR').includes('çevre'))b.click();else f&&f(e)};s0.call(this)}}
 })();
 </script>
+<script>
+(()=>{const cevre=[...document.querySelectorAll('button')].find(x=>x.textContent==='Çevreyi anlat');
+const yeni=(t,once)=>{const x=document.createElement('button');x.textContent=t;once.before(x);return x};
+const bu=yeni('Bu ne?',$('ne')),md=yeni('Mod: Ev',$('ne'));let mod=localStorage.getItem('mod')||'ev',mesgul=false;
+const yaz=()=>md.textContent=mod==='ev'?'Mod: Ev':'Mod: Sokak';yaz();
+const sec=m=>{mod=m;localStorage.setItem('mod',m);yaz();soyle(m==='ev'?'Ev modu':'Sokak modu',true)};
+md.onclick=()=>sec(mod==='ev'?'sokak':'ev');
+const ORTAK='Görme engelli birine Türkçe yardım ediyorsun. Yalnızca fotoğrafta açıkça gördüğünü söyle, emin değilsen "emin değilim" de. Asla güvenli, engelsiz, geçebilirsin deme. Kumaş veya kıyafeti insan sanma. ';
+const MOD={ev:'Ev içindesin. En fazla üç kısa cümle: önce yerdeki engeller, sonra sol, ön, sağdaki eşyalar, sonra kapı, koridor, merdiven.',sokak:'Sokaktasın. En fazla iki kısa cümle: önce yaklaşan veya yakın araç, çukur, basamak, engel; sonra sol, ön, sağdaki insan, duvar, ağaç, direk.'};
+async function sor(soru){const key=localStorage.getItem('gk');if(!key)return soyle('Önce anahtar girin',true);if(!v.videoWidth)return soyle('Önce başlatın',true);if(mesgul)return;mesgul=true;soyle('Bakıyorum',true);
+try{const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:ORTAK+soru},{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}]}]})});
+if(!r.ok)return soyle(r.status===429?'Kota doldu, sonra deneyin':'Bağlantı hatası '+r.status,true);
+const j=await r.json();soyle(j.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#]/g,''),true)}catch(e){soyle('Anlatılamadı. İnterneti kontrol edin',true)}finally{mesgul=false}}
+bu.onclick=()=>sor('Fotoğrafın ortasındaki ana nesne ne? Tek kısa cümleyle söyle.');
+if(cevre)cevre.onclick=()=>sor(MOD[mod]);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const s0=SR.prototype.start;SR.prototype.start=function(){const f=this.onresult;this.onresult=e=>{const s=e.results[0][0].transcript.toLocaleLowerCase('tr-TR');if(speechSynthesis.speaking)return;if(s.includes('bu ne'))bu.click();else if(s.includes('ev modu'))sec('ev');else if(s.includes('sokak'))sec('sokak');else f&&f(e)};s0.call(this)}}
+})();
+</script>
