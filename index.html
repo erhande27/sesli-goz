@@ -21,3 +21,17 @@ $('oku').onclick=async()=>{if(!v.videoWidth)return soyle('Önce başlatın',true
 $('hava').onclick=()=>{soyle('Hava durumu alınıyor',true);navigator.geolocation.getCurrentPosition(async p=>{try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,precipitation,wind_speed_10m`);const c=(await r.json()).current;soyle(`Sıcaklık ${Math.round(c.temperature_2m)} derece, rüzgar saatte ${Math.round(c.wind_speed_10m)} kilometre, ${c.precipitation>0?'yağış var':'şu an yağış görünmüyor'}`,true)}catch(e){soyle('Hava bilgisi alınamadı',true)}},()=>soyle('Konum izni gerekli',true))};
 $('sus').onclick=()=>{acik=false;speechSynthesis.cancel();$('m').textContent='Durduruldu. Uyarılar kapalı.'};
 </script></body></html>
+<script>
+(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const b=document.createElement('button');b.textContent='Sesli komut aç';document.getElementById('basla').before(b);
+let acik=false,r;
+function dinle(){if(!acik)return;r=new SR();r.lang='tr-TR';
+r.onresult=e=>{if(speechSynthesis.speaking)return;const s=e.results[0][0].transcript.toLocaleLowerCase('tr-TR');
+const id=s.includes('hava')?'hava':s.includes('önümde')||s.includes('ne var')?'ne':s.includes('oku')?'oku':s.includes('başla')?'basla':s.includes('dur')||s.includes('sus')?'sus':null;
+if(id)document.getElementById(id).click()};
+r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){kapat();soyle('Sesli komut çalışmıyor. Mikrofon iznini ve interneti kontrol edin.',true)}};
+r.onend=()=>setTimeout(dinle,600);r.start()}
+function kapat(){acik=false;b.textContent='Sesli komut aç';r&&r.abort()}
+b.onclick=()=>{if(!SR)return soyle('Bu tarayıcı sesli komutu desteklemiyor',true);if(acik){kapat();soyle('Sesli komut kapandı',true)}else{acik=true;b.textContent='Sesli komut kapat';soyle('Sesli komut açık',true);dinle()}};
+})();
+</script>
