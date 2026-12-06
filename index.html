@@ -54,7 +54,9 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function dinle(){if(!dinliyor)return;r=new SR();r.lang='tr-TR';
 r.onresult=e=>{if(speechSynthesis.speaking)return;const s=e.results[0][0].transcript.toLocaleLowerCase('tr-TR');
 if(s.includes('ev modu'))return sec('ev');if(s.includes('sokak'))return sec('sokak');
-const id=s.includes('hava')?'hava':s.includes('çevre')?'cevre':s.includes('bu ne')?'bu':s.includes('önümde')||s.includes('ne var')?'ne':s.includes('oku')?'oku':s.includes('başla')?'basla':s.includes('dur')||s.includes('sus')?'sus':null;
+const w=' '+s.replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim()+' ';
+const KOMUT=[['hava durumu','hava'],['hava','hava'],['çevreyi anlat','cevre'],['çevre','cevre'],['bu ne','bu'],['önümde ne var','ne'],['ne var','ne'],['levha oku','oku'],['oku','oku'],['başla','basla'],['durdur','sus'],['dur','sus'],['sus','sus']];
+const id=(KOMUT.find(([k])=>w.includes(' '+k+' ')) || [])[1];
 if(id)$(id).click()};
 r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){kapat();soyle('Sesli komut çalışmıyor. Mikrofon iznini ve interneti kontrol edin.',true)}};
 r.onend=()=>setTimeout(dinle,600);r.start()}
