@@ -1,7 +1,7 @@
 <!doctype html><html lang="tr" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sesli Göz</title>
 <style>body{margin:0;padding:16px;background:#000;color:#fff;font:20px sans-serif}video{width:100%;max-height:30vh}button{display:block;width:100%;padding:20px;margin:10px 0;font-size:24px;border:0;border-radius:12px;background:#ffd400;color:#000}</style></head><body>
 <video id="v" playsinline muted></video>
-<button id="komut">Sesli komut aç</button><button id="basla">Başlat</button><button id="bu">Bu ne?</button><button id="mod"></button><button id="cevre">Çevreyi anlat</button><button id="ne">Önümde ne var?</button><button id="oku">Levha oku</button><button id="hava">Hava durumu</button><button id="sus">Durdur</button><button id="anahtar">Anahtar gir / değiştir</button>
+<button id="komut">Sesli komut aç</button><button id="basla">Başlat</button><button id="bu">Bu ne?</button><button id="mod"></button><button id="cevre">Çevreyi anlat</button><button id="detay">Ayrıntılı anlat</button><button id="ne">Önümde ne var?</button><button id="oku">Levha oku</button><button id="hava">Hava durumu</button><button id="sus">Durdur</button><button id="anahtar">Anahtar gir / değiştir</button>
 <p id="m" aria-live="polite">Deneme sürümü 2. Bastonunuzu bırakmayın.</p>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
@@ -10,8 +10,8 @@
 const $=i=>document.getElementById(i), v=$('v');
 const AD={person:'insan',bicycle:'bisiklet',car:'araba',motorcycle:'motosiklet',bus:'otobüs',truck:'kamyon',train:'tren','traffic light':'trafik lambası','stop sign':'dur levhası','fire hydrant':'yangın musluğu',bench:'bank',cat:'kedi',dog:'köpek',chair:'sandalye',couch:'koltuk',bed:'yatak','dining table':'masa','potted plant':'saksı',tv:'televizyon',laptop:'dizüstü bilgisayar','cell phone':'telefon',remote:'kumanda',keyboard:'klavye',bottle:'şişe',cup:'bardak',bowl:'kase',vase:'vazo',book:'kitap',clock:'saat',refrigerator:'buzdolabı',oven:'fırın',microwave:'mikrodalga',sink:'lavabo',toilet:'klozet',backpack:'sırt çantası',handbag:'el çantası',suitcase:'valiz',umbrella:'şemsiye',knife:'bıçak',scissors:'makas'};
 const ARAC=['car','motorcycle','bus','truck','train','bicycle'], ZOR=['person','cat','dog'];
-let model,acik=false,son={},gorulen=[],onceki=[],tur=0,nesil=0,mesgul=false,dinliyor=false,r;
-function soyle(t,acil){$('m').textContent=t;if(acil)speechSynthesis.cancel();else if(speechSynthesis.speaking)return false;const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';speechSynthesis.speak(u);return true}
+let model,acik=false,son={},gorulen=[],onceki=[],tur=0,nesil=0,mesgul=false,dinliyor=false,r,sesBitis=0,sonKomut=0,sonId='',sonIdZaman=0,ocr;
+function soyle(t,acil){$('m').textContent=t;if(acil)speechSynthesis.cancel();else if(speechSynthesis.speaking)return false;const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.onend=u.onerror=()=>{sesBitis=Date.now()};speechSynthesis.speak(u);return true}
 const yon=b=>{const x=(b[0]+b[2]/2)/v.videoWidth;return x<.33?'solda':x>.66?'sağda':'önde'};
 const anlat=p=>yon(p.bbox)+' '+AD[p.class];
 async function dongu(t){if(!acik||t!==tur)return;
@@ -19,45 +19,66 @@ try{const simdi=(await model.detect(v)).filter(p=>AD[p.class]&&p.score>(ZOR.incl
 if(!acik||t!==tur)return;
 gorulen=simdi.filter(p=>onceki.includes(p.class));onceki=simdi.map(p=>p.class);
 const sirali=[...gorulen].sort((a,b)=>ARAC.includes(b.class)-ARAC.includes(a.class));
-for(const p of sirali){const alan=p.bbox[2]*p.bbox[3]/(v.videoWidth*v.videoHeight),k=anlat(p),arac=ARAC.includes(p.class);
-if(alan>(arac?.12:.2)&&Date.now()-(son[k]||0)>6000){if(soyle('Dikkat, yakında, '+k,arac)){son[k]=Date.now();navigator.vibrate&&navigator.vibrate([300,100,300])}break}}
+const yakin=sirali.filter(p=>p.bbox[2]*p.bbox[3]/(v.videoWidth*v.videoHeight)>(ARAC.includes(p.class)?.12:.2)),tit=()=>navigator.vibrate&&navigator.vibrate([300,100,300]),simdiZ=Date.now();
+const arac=yakin.find(p=>ARAC.includes(p.class));
+if(arac){const k=anlat(arac);if(simdiZ-(son[k]||0)>6000&&soyle('Dikkat, yakında, '+k,true)){son[k]=simdiZ;tit()}}
+else if(simdiZ-sonKomut>8000){const ks=[...new Set(yakin.map(anlat))].filter(k=>simdiZ-(son[k]||0)>15000);
+if(ks.length&&soyle('Dikkat, yakında, '+ks.join(', '),false)){ks.forEach(k=>son[k]=simdiZ);tit()}}
 }catch(e){acik=false;soyle('Algılama hatası. Uygulamaya güvenmeyin.',true);return}
 setTimeout(()=>dongu(t),600)}
-$('basla').onclick=async()=>{const n=nesil;soyle('Hazırlanıyor',true);try{if(!v.srcObject){v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});await v.play()}model=model||await cocoSsd.load();if(n!==nesil)return;acik=true;onceki=[];soyle('Hazır',true);dongu(++tur)}catch(e){soyle('Başlatılamadı. Kamera iznini ve interneti kontrol edin.',true)}};
-$('ne').onclick=()=>soyle(!acik?'Önce başlatın':gorulen.length?gorulen.map(anlat).join(', '):'Tanıdığım bir nesne seçemiyorum. Yol boş anlamına gelmez.',true);
+$('basla').onclick=async()=>{const n=nesil;soyle('Hazırlanıyor',true);try{if(!v.srcObject){v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});await v.play()}model=model||await cocoSsd.load();if(n!==nesil)return;acik=true;onceki=[];soyle('Hazır',true);dongu(++tur);ocrHazir().catch(()=>{})}catch(e){soyle('Başlatılamadı. Kamera iznini ve interneti kontrol edin.',true)}};
+$('ne').onclick=()=>soyle(!acik?'Önce başlatın':gorulen.length?[...new Set(gorulen.map(anlat))].join(', '):'Tanıdığım bir nesne seçemiyorum. Yol boş anlamına gelmez.',true);
 function kare(g){const c=document.createElement('canvas');c.width=g;c.height=Math.round(g*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c}
 let mod=localStorage.getItem('mod')||'ev';
 const yaz=()=>$('mod').textContent=mod==='ev'?'Mod: Ev':'Mod: Sokak';yaz();
 const sec=m=>{mod=m;localStorage.setItem('mod',m);yaz();soyle(m==='ev'?'Ev modu':'Sokak modu',true)};
 $('mod').onclick=()=>sec(mod==='ev'?'sokak':'ev');
-const ORTAK='Görme engelli birine Türkçe yardım ediyorsun. Yalnızca fotoğrafta açıkça gördüğünü söyle, emin değilsen "emin değilim" de. Asla güvenli, engelsiz, geçebilirsin deme. Asılı kumaş, bornoz veya kıyafeti insan ya da hayvan sanma. Kapıları açık veya kapalı diye belirt. ';
+const ORTAK='Görme engelli birine Türkçe yardım ediyorsun. Yalnızca fotoğrafta açıkça gördüğünü söyle, emin değilsen "emin değilim" de. Asla güvenli, engelsiz, geçebilirsin deme. Asılı kumaş, bornoz veya kıyafeti insan ya da hayvan sanma. Kapıları açık veya kapalı diye belirt. Konumu solda, önde, sağda diye ve yaklaşık uzaklıkla (bir adım, iki metre gibi) söyle; uzaklıktan emin değilsen uzaklık söyleme. Önce tehlike ve engelleri, sonra gerisini anlat. Görünen yazı varsa okunabildiği kadarını söyle. Selam, giriş ya da açıklama yapma, doğrudan içeriği söyle. ';
 const MOD={ev:'Ev içindesin. En fazla üç kısa cümle: önce yerdeki engeller, sonra sol, ön, sağdaki eşyalar, sonra kapı, koridor, merdiven.',sokak:'Sokaktasın. En fazla iki kısa cümle: önce yakın araç, çukur, basamak, engel; sonra sol, ön, sağdaki insan, duvar, ağaç, direk.'};
+const MODD={ev:'Ev içindesin. En fazla altı kısa cümle. Sırayla: yerdeki engel, basamak, eşik; sol, ön, sağdaki eşya ve mobilya (renk ve konumuyla); kapı ve geçişler açık mı kapalı mı; insanlar ve ne yaptıkları; görünen yazı ya da ekran; ışık durumu.',sokak:'Sokaktasın. En fazla altı kısa cümle. Sırayla: yaklaşan ya da duran araç ve yönü; çukur, basamak, kaldırım kenarı, engel; trafik ışığı ya da yaya geçidi; sol, ön, sağdaki insanlar ve hareketleri; duvar, ağaç, direk, tabela; görünen yazılar.'};
 async function sor(soru){const key=localStorage.getItem('gk');if(!key)return soyle('Önce anahtar girin',true);if(!v.videoWidth)return soyle('Önce başlatın',true);if(mesgul)return soyle('Hâlâ bakıyorum',true);
 mesgul=true;const n=nesil;soyle('Bakıyorum',true);
-try{const body=JSON.stringify({contents:[{parts:[{text:ORTAK+soru},{inline_data:{mime_type:'image/jpeg',data:kare(1024).toDataURL('image/jpeg',.85).split(',')[1]}}]}]});
+try{const body=JSON.stringify({contents:[{parts:[{text:ORTAK+soru},{inline_data:{mime_type:'image/jpeg',data:kare(1280).toDataURL('image/jpeg',.9).split(',')[1]}}]}],generationConfig:{temperature:.2}});
 let kod=0;
 for(const [i,ad] of ['gemini-flash-latest','gemini-flash-latest','gemini-flash-lite-latest'].entries()){
 if(i){await new Promise(t=>setTimeout(t,2500));if(n!==nesil)return;soyle(i===1?'Tekrar deniyorum':'Yedek modeli deniyorum',true)}
 try{const c=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+ad+':generateContent',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body});
-kod=c.status;if(c.ok){const j=await c.json();const y=j.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#]/g,'').trim();if(!y)throw 0;if(n===nesil)soyle(y,true);return}
+kod=c.status;if(c.ok){const j=await c.json();const y=j.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#]/g,'').trim();if(!y)throw 0;if(n===nesil){sonKomut=Date.now();soyle(y,true)}return}
 if(kod<500)break}catch(e){kod=0}
 if(n!==nesil)return}
 soyle(kod===429?'Ücretsiz kota doldu. Sonra deneyin':kod>=500?'Sunucu yoğun. Biraz sonra deneyin':kod?'Hata '+kod+'. Anahtarı kontrol edin':'Cevap alınamadı. İnterneti kontrol edin',true)
 }catch(e){soyle('Görüntü anlatılamadı',true)}finally{mesgul=false}}
 $('bu').onclick=()=>sor('Fotoğrafın ortasındaki ana nesne ne? Tek kısa cümleyle söyle.');
 $('cevre').onclick=()=>sor(MOD[mod]);
+$('detay').onclick=()=>sor(MODD[mod]);
+['bu','cevre','detay','ne','oku','hava'].forEach(i=>$(i).addEventListener('click',()=>{sonKomut=Date.now()}));
 $('anahtar').onclick=()=>{const a=prompt('Gemini anahtarını yapıştırın');if(a&&a.trim()){localStorage.setItem('gk',a.trim());soyle('Anahtar kaydedildi',true)}};
-$('oku').onclick=async()=>{if(!v.videoWidth)return soyle('Önce başlatın',true);const n=nesil;soyle('Okunuyor, sabit tutun',true);try{const x=await Tesseract.recognize(kare(v.videoWidth),'tur');if(n!==nesil)return;const y=x.data.text.trim();soyle(y&&x.data.confidence>50?y:'Yazıyı net okuyamadım',true)}catch(e){soyle('Okuma başarısız',true)}};
+async function ocrHazir(){if(!ocr)ocr=await Tesseract.createWorker('tur+eng');return ocr}
+function netle(){const g=Math.min(v.videoWidth,1600),c=kare(g),x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),p=d.data;let mn=255,mx=0;
+for(let i=0;i<p.length;i+=4){const y=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=y;if(y<mn)mn=y;if(y>mx)mx=y}
+const k=255/Math.max(1,mx-mn);for(let i=0;i<p.length;i+=4){const y=Math.max(0,Math.min(255,(p[i]-mn)*k));p[i]=p[i+1]=p[i+2]=y}x.putImageData(d,0,0);return c}
+$('oku').onclick=async()=>{if(!v.videoWidth)return soyle('Önce başlatın',true);
+if(localStorage.getItem('gk'))return sor('Fotoğraftaki yazıları olduğu gibi, yukarıdan aşağı sırayla oku. Yazı yoksa sadece "yazı görmüyorum" de. Yazı bulanıksa okunabildiği kadarını söyle ve bulanık olduğunu belirt.');
+const n=nesil;soyle('Okunuyor',true);
+try{const w=await ocrHazir();const x=await w.recognize(netle());if(n!==nesil)return;
+const y=(x.data.words||[]).filter(s=>s.confidence>55&&s.text.trim().length>1).map(s=>s.text).join(' ').trim();
+soyle(y||'Yazıyı net okuyamadım. Telefonu yazıdan biraz uzaklaştırıp sabit tutun',true)}catch(e){soyle('Okuma başarısız',true)}};
 $('hava').onclick=()=>{soyle('Hava durumu alınıyor',true);navigator.geolocation.getCurrentPosition(async p=>{try{const x=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,precipitation,wind_speed_10m`);const c=(await x.json()).current;soyle(`Sıcaklık ${Math.round(c.temperature_2m)} derece, rüzgar saatte ${Math.round(c.wind_speed_10m)} kilometre, ${c.precipitation>0?'yağış var':'şu an yağış görünmüyor'}`,true)}catch(e){soyle('Hava bilgisi alınamadı',true)}},()=>soyle('Konum izni gerekli',true),{timeout:10000})};
 $('sus').onclick=()=>{nesil++;acik=false;speechSynthesis.cancel();$('m').textContent='Durduruldu. Uyarılar kapalı.'};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function dinle(){if(!dinliyor)return;r=new SR();r.lang='tr-TR';
-r.onresult=e=>{if(speechSynthesis.speaking)return;const s=e.results[0][0].transcript.toLocaleLowerCase('tr-TR');
-if(s.includes('ev modu'))return sec('ev');if(s.includes('sokak'))return sec('sokak');
+r.onresult=e=>{const a=e.results[0][0],s=a.transcript.toLocaleLowerCase('tr-TR'),g=Date.now(),guven=a.confidence||0;
+if(g-sesBitis<1200)return;
+if(speechSynthesis.speaking&&guven<.75)return;
+if(guven&&guven<.55)return;
 const w=' '+s.replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim()+' ';
-const KOMUT=[['hava durumu','hava'],['hava','hava'],['çevreyi anlat','cevre'],['çevre','cevre'],['bu ne','bu'],['önümde ne var','ne'],['ne var','ne'],['levha oku','oku'],['oku','oku'],['başla','basla'],['durdur','sus'],['dur','sus'],['sus','sus']];
-const id=(KOMUT.find(([k])=>w.includes(' '+k+' ')) || [])[1];
-if(id)$(id).click()};
+if(w.trim().split(' ').length>5)return;
+const KOMUT=[['ev modu','ev'],['sokak modu','sokak'],['hava durumu','hava'],['hava','hava'],['çevreyi anlat','cevre'],['çevre','cevre'],['ayrıntılı anlat','detay'],['ayrıntılı','detay'],['bu ne','bu'],['önümde ne var','ne'],['yanımda ne var','ne'],['etrafımda ne var','ne'],['önümde','ne'],['ne var','ne'],['levha oku','oku'],['yazıyı oku','oku'],['oku','oku'],['başla','basla'],['durdur','sus'],['dur','sus'],['sus','sus']];
+const id=(KOMUT.find(([k])=>w.includes(' '+k+' '))||[])[1];
+if(!id||(id===sonId&&g-sonIdZaman<2000))return;
+sonId=id;sonIdZaman=g;
+if(id==='ev'||id==='sokak')return sec(id);
+$(id).click()};
 r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){kapat();soyle('Sesli komut çalışmıyor. Mikrofon iznini ve interneti kontrol edin.',true)}};
 r.onend=()=>setTimeout(dinle,600);r.start()}
 function kapat(){dinliyor=false;$('komut').textContent='Sesli komut aç';r&&r.abort()}
