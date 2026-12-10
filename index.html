@@ -37,19 +37,100 @@ $('mod').onclick=()=>sec(mod==='ev'?'sokak':'ev');
 const ORTAK='Görme engelli birine Türkçe yardım ediyorsun. Yalnızca fotoğrafta açıkça gördüğünü söyle, emin değilsen "emin değilim" de. Asla güvenli, engelsiz, geçebilirsin deme. Asılı kumaş, bornoz veya kıyafeti insan ya da hayvan sanma. Kapıları açık veya kapalı diye belirt. Konumu solda, önde, sağda diye ve yaklaşık uzaklıkla (bir adım, iki metre gibi) söyle; uzaklıktan emin değilsen uzaklık söyleme. Önce tehlike ve engelleri, sonra gerisini anlat. Görünen yazı varsa okunabildiği kadarını söyle. Selam, giriş ya da açıklama yapma, doğrudan içeriği söyle. ';
 const MOD={ev:'Ev içindesin. En fazla üç kısa cümle: önce yerdeki engeller, sonra sol, ön, sağdaki eşyalar, sonra kapı, koridor, merdiven.',sokak:'Sokaktasın. En fazla iki kısa cümle: önce yakın araç, çukur, basamak, engel; sonra sol, ön, sağdaki insan, duvar, ağaç, direk.'};
 const MODD={ev:'Ev içindesin. En fazla altı kısa cümle. Sırayla: yerdeki engel, basamak, eşik; sol, ön, sağdaki eşya ve mobilya (renk ve konumuyla); kapı ve geçişler açık mı kapalı mı; insanlar ve ne yaptıkları; görünen yazı ya da ekran; ışık durumu.',sokak:'Sokaktasın. En fazla altı kısa cümle. Sırayla: yaklaşan ya da duran araç ve yönü; çukur, basamak, kaldırım kenarı, engel; trafik ışığı ya da yaya geçidi; sol, ön, sağdaki insanlar ve hareketleri; duvar, ağaç, direk, tabela; görünen yazılar.'};
-async function sor(soru){const key=localStorage.getItem('gk');if(!key)return soyle('Önce anahtar girin',true);if(!v.videoWidth)return soyle('Önce başlatın',true);if(mesgul)return soyle('Hâlâ bakıyorum',true);
-mesgul=true;const n=nesil;soyle('Bakıyorum',true);
-try{const body=JSON.stringify({contents:[{parts:[{text:ORTAK+soru},{inline_data:{mime_type:'image/jpeg',data:kare(1280).toDataURL('image/jpeg',.9).split(',')[1]}}]}],generationConfig:{temperature:.2}});
-let kod=0;
-for(const [i,ad] of ['gemini-flash-latest','gemini-flash-lite-latest'].entries()){
-if(i){await new Promise(t=>setTimeout(t,2500));if(n!==nesil)return;soyle('Yedek modeli deniyorum',true)}
-try{const c=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+ad+':generateContent',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body});
-kod=c.status;if(c.ok){const j=await c.json();const y=j.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#]/g,'').trim();if(!y)throw 0;if(n===nesil){sonKomut=Date.now();soyle(y,true)}return}
-if(kod<500&&kod!==429)break}catch(e){kod=0}
-if(n!==nesil)return}
-const yerel=acik&&gorulen.length?' Kamera şunu görüyor: '+[...new Set(gorulen.map(anlat))].join(', ')+'.':'';
-soyle(kod===429?'Ücretsiz kota doldu.'+yerel+' Sonra deneyin':kod>=500?'Sunucu yoğun. Biraz sonra deneyin':kod?'Hata '+kod+'. Anahtarı kontrol edin':'Cevap alınamadı. İnterneti kontrol edin',true)
-}catch(e){soyle('Görüntü anlatılamadı',true)}finally{mesgul=false}}
+const WORKER_URL = 'https://bitter-sun-5ade.erhandemirci-1984.workers.dev';
+
+async function sor(soru) {
+  if (!v.videoWidth) return soyle('Önce başlatın', true);
+  if (mesgul) return soyle('Hâlâ bakıyorum', true);
+
+  mesgul = true;
+  const n = nesil;
+  soyle('Bakıyorum', true);
+
+  try {
+    const body = JSON.stringify({
+      contents: [{
+        parts: [
+          { text: ORTAK + soru },
+          {
+            inline_data: {
+              mime_type: 'image/jpeg',
+              data: kare(1280).toDataURL('image/jpeg', .9).split(',')[1]
+            }
+          }
+        ]
+      }],
+      generationConfig: { temperature: .2 }
+    });
+
+    let kod = 0;
+
+    for (const [i, ad] of [
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest'
+    ].entries()) {
+      if (i) {
+        await new Promise(t => setTimeout(t, 2500));
+        if (n !== nesil) return;
+        soyle('Yedek modeli deniyorum', true);
+      }
+
+      try {
+        const c = await fetch(
+          WORKER_URL + '/v1beta/models/' + ad + ':generateContent',
+          {
+            method: 'POST',
+            signal: AbortSignal.timeout(15000),
+            headers: { 'Content-Type': 'application/json' },
+            body
+          }
+        );
+
+        kod = c.status;
+
+        if (c.ok) {
+          const j = await c.json();
+          const y = j.candidates[0].content.parts
+            .map(p => p.text || '')
+            .join(' ').replace(/[*#]/g, '').trim();
+
+          if (!y) throw 0;
+
+          if (n === nesil) {
+            sonKomut = Date.now();
+            soyle(y, true);
+          }
+          return;
+        }
+
+        if (kod < 500 && kod !== 429) break;
+      } catch (e) {
+        kod = 0;
+      }
+
+      if (n !== nesil) return;
+    }
+
+    const yerel = acik && gorulen.length
+      ? ' Kamera şunu görüyor: ' +
+        [...new Set(gorulen.map(anlat))].join(', ') + '.'
+      : '';
+
+    soyle(
+      kod === 429 ? 'Ücretsiz kota doldu.' + yerel + ' Sonra deneyin'
+      : kod >= 500 ? 'Sunucu yoğun. Biraz sonra deneyin'
+      : kod ? 'Hata ' + kod + '.'
+      : 'Cevap alınamadı. İnterneti kontrol edin',
+      true
+    );
+
+  } catch (e) {
+    soyle('Görüntü anlatılamadı', true);
+  } finally {
+    mesgul = false;
+  }
+}
+
 $('bu').onclick=()=>sor('Fotoğrafın ortasındaki ana nesne ne? Tek kısa cümleyle söyle.');
 $('cevre').onclick=()=>sor(MOD[mod]);
 $('detay').onclick=()=>sor(MODD[mod]);
